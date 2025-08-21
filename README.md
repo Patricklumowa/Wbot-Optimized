@@ -45,12 +45,12 @@ This bot automatically places images pixel by pixel on WPlace (wplace.space) wit
    - URL: Paste the JavaScript code above
 
 3. **Use it:**
-   - Go to [wplace.space](https://wplace.space)
+   - Go to [wplace.space](https://wplace.live)
    - Click your bookmark
    - Upload an image and start painting! 🎨
 
 ### Method 2: Browser Console
-1. Go to [wplace.space](https://wplace.space)
+1. Go to [wplace.space](https://wplace.live)
 2. Press `F12` to open developer tools
 3. Go to the "Console" tab
 4. Paste this code and press Enter:
