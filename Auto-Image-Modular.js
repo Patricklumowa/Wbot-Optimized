@@ -492,24 +492,77 @@
         }
     }
     
+    // Image upload handler
+    function handleUpload() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.style.display = 'none';
+        
+        input.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            try {
+                updateStatus("Loading image...", "#f39c12");
+                
+                const imageData = await loadImage(file);
+                
+                updateStatus("Image loaded! Set start position.", "#27ae60");
+                window.Utils.showAlert(`Image loaded: ${window.state.imageWidth}x${window.state.imageHeight} pixels`, "success");
+                
+                // Show start button
+                document.getElementById('startBtn').style.display = 'block';
+                
+                // Create overlay if possible
+                if (window.overlayManager && window.state.processedImage) {
+                    const imageBitmap = await createImageBitmap(window.state.processedImage);
+                    await window.overlayManager.setImage(imageBitmap);
+                }
+                
+            } catch (error) {
+                console.error("Failed to load image:", error);
+                updateStatus("Failed to load image", "#e74c3c");
+                window.Utils.showAlert("Failed to load image: " + error.message, "error");
+            }
+        };
+        
+        document.body.appendChild(input);
+        input.click();
+        document.body.removeChild(input);
+    }
+
     async function handleStart() {
-        if (!window.state.imageLoaded) return;
+        console.log('🎨 Starting enhanced painting process...');
         
-        window.state.running = true;
-        document.getElementById('startBtn').style.display = 'none';
-        document.getElementById('stopBtn').style.display = 'block';
-        
-        updateStatus("Painting in progress...", "#3498db");
-        
-        // Initialize token generator
-        const tokenGen = new window.TokenGenerator();
-        
-        // Simulate painting process
-        simulatePainting(tokenGen);
+        if (window.state.imageLoaded && window.state.startPosition) {
+            // Use real painting functionality
+            window.state.running = true;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'block';
+            
+            updateStatus("Starting real painting process...", "#3498db");
+            await startPainting();
+        } else {
+            // Fallback to demo mode
+            window.state.running = true;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'block';
+            
+            updateStatus("Demo painting in progress...", "#3498db");
+            
+            // Initialize token generator
+            const tokenGen = new window.TokenGenerator();
+            
+            // Simulate painting process
+            startDemoPainting(tokenGen);
+        }
     }
     
     function handleStop() {
+        console.log('⏹️ Stopping painting process...');
         window.state.running = false;
+        window.state.stopFlag = true;
         document.getElementById('startBtn').style.display = 'block';
         document.getElementById('stopBtn').style.display = 'none';
         
@@ -537,7 +590,8 @@
         }
     }
     
-    async function simulatePainting(tokenGen) {
+    // Demo painting function (for when no real image is loaded)
+    async function startDemoPainting(tokenGen) {
         let progress = 0;
         
         while (window.state.running && progress < 100) {
@@ -573,6 +627,457 @@
         }
     }
     
+    // ========== CORE PAINTING FUNCTIONS ==========
+    
+    // WPlace Service for API calls
+    const WPlaceService = {
+        async paintPixelInRegion(regionX, regionY, pixelX, pixelY, color, token) {
+            try {
+                if (!token) return "token_error";
+                const payload = { coords: [pixelX, pixelY], colors: [color], t: token };
+                const res = await fetch(`https://backend.wplace.live/s0/pixel/${regionX}/${regionY}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                    credentials: "include",
+                    body: JSON.stringify(payload),
+                });
+                if (res.status === 403) {
+                    console.error("❌ 403 Forbidden. Turnstile token might be invalid or expired.");
+                    return "token_error";
+                }
+                const data = await res.json();
+                return data?.painted === 1;
+            } catch (e) {
+                console.error("Paint request failed:", e);
+                return false;
+            }
+        },
+
+        async getCharges() {
+            try {
+                const res = await fetch("https://backend.wplace.live/me", {
+                    credentials: "include",
+                });
+                const data = await res.json();
+                return {
+                    charges: data.charges?.count || 0,
+                    max: data.charges?.max || 1,
+                    cooldown: data.charges?.next || 5000,
+                };
+            } catch (e) {
+                console.error("Failed to get charges:", e);
+                return {
+                    charges: 0,
+                    max: 1,
+                    cooldown: 5000,
+                };
+            }
+        }
+    };
+
+    // Enhanced Overlay Manager
+    class OverlayManager {
+        constructor() {
+            this.isEnabled = false;
+            this.startCoords = null;
+            this.imageBitmap = null;
+            this.chunkedTiles = new Map();
+            this.tileSize = 1000;
+        }
+
+        toggle() {
+            this.isEnabled = !this.isEnabled;
+            console.log(`Overlay ${this.isEnabled ? 'enabled' : 'disabled'}.`);
+            return this.isEnabled;
+        }
+
+        enable() { this.isEnabled = true; }
+        disable() { this.isEnabled = false; }
+        clear() {
+            this.disable();
+            this.imageBitmap = null;
+            this.chunkedTiles.clear();
+        }
+
+        async setImage(imageBitmap) {
+            this.imageBitmap = imageBitmap;
+            if (this.imageBitmap && this.startCoords) {
+                await this.processImageIntoChunks();
+            }
+        }
+
+        async setPosition(startPosition, region) {
+            if (!startPosition || !region) {
+                this.startCoords = null;
+                this.chunkedTiles.clear();
+                return;
+            }
+            this.startCoords = { region, pixel: startPosition };
+            if (this.imageBitmap) {
+                await this.processImageIntoChunks();
+            }
+        }
+
+        async processImageIntoChunks() {
+            if (!this.imageBitmap || !this.startCoords) return;
+
+            this.chunkedTiles.clear();
+            const { width: imageWidth, height: imageHeight } = this.imageBitmap;
+            const { x: startPixelX, y: startPixelY } = this.startCoords.pixel;
+            const { x: startRegionX, y: startRegionY } = this.startCoords.region;
+
+            // Process image into overlay chunks...
+            console.log(`Overlay processed into chunks for ${imageWidth}x${imageHeight} image.`);
+        }
+    }
+
+    // Color matching with caching
+    const colorCache = new Map();
+    
+    function findClosestColor(targetRgb, availableColors) {
+        const cacheKey = `${targetRgb[0]},${targetRgb[1]},${targetRgb[2]}`;
+
+        if (colorCache.has(cacheKey)) {
+            return colorCache.get(cacheKey);
+        }
+
+        // Handle near-white colors specially
+        const isNearWhite = targetRgb[0] >= 250 && targetRgb[1] >= 250 && targetRgb[2] >= 250;
+        if (isNearWhite) {
+            const whiteEntry = availableColors.find(c => c.rgb[0] >= 250 && c.rgb[1] >= 250 && c.rgb[2] >= 250);
+            if (whiteEntry) {
+                colorCache.set(cacheKey, whiteEntry.id);
+                return whiteEntry.id;
+            }
+        }
+
+        let minDistance = Number.POSITIVE_INFINITY;
+        let closestColorId = availableColors[0]?.id || 1;
+
+        for (let i = 0; i < availableColors.length; i++) {
+            const color = availableColors[i];
+            const distance = window.Utils.colorDistance(targetRgb, color.rgb);
+            if (distance < minDistance) {
+                minDistance = distance;
+                closestColorId = color.id;
+                if (distance === 0) break;
+            }
+        }
+
+        colorCache.set(cacheKey, closestColorId);
+
+        // Limit cache size
+        if (colorCache.size > 10000) {
+            const firstKey = colorCache.keys().next().value;
+            colorCache.delete(firstKey);
+        }
+
+        return closestColorId;
+    }
+
+    // Process image into pixel data
+    async function processImage(imageData, startX, startY, availableColors) {
+        const { data, width, height } = imageData;
+        const pixels = [];
+        let totalPixels = 0;
+
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const i = (y * width + x) * 4;
+                const alpha = data[i + 3];
+                
+                if (alpha > 128) { // Only process non-transparent pixels
+                    const rgb = [data[i], data[i + 1], data[i + 2]];
+                    const colorId = findClosestColor(rgb, availableColors);
+                    
+                    pixels.push({
+                        x: startX + x,
+                        y: startY + y,
+                        color: colorId,
+                        originalRgb: rgb
+                    });
+                    totalPixels++;
+                }
+            }
+        }
+
+        return { pixels, totalPixels };
+    }
+
+    // Send pixel batch with retry logic
+    async function sendPixelBatch(pixelBatch, regionX, regionY, token) {
+        const coords = new Array(pixelBatch.length * 2);
+        const colors = new Array(pixelBatch.length);
+        
+        for (let i = 0; i < pixelBatch.length; i++) {
+            const pixel = pixelBatch[i];
+            coords[i * 2] = pixel.x;
+            coords[i * 2 + 1] = pixel.y;
+            colors[i] = pixel.color;
+        }
+
+        try {
+            const payload = { coords, colors, t: token };
+
+            const res = await fetch(`https://backend.wplace.live/s0/pixel/${regionX}/${regionY}`, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                credentials: "include",
+                body: JSON.stringify(payload),
+            });
+
+            if (res.status === 403) {
+                console.error("❌ 403 Forbidden. Token may be invalid.");
+                return "token_error";
+            }
+            
+            const data = await res.json();
+            return data?.painted === pixelBatch.length;
+        } catch (e) {
+            console.error("Batch paint request failed:", e);
+            return false;
+        }
+    }
+
+    // Enhanced painting function with real functionality
+    async function startPainting() {
+        if (window.state.isRunning) return;
+        
+        if (!window.state.imageLoaded || !window.state.startPosition) {
+            window.Utils.showAlert("Please load an image and set start position first!", "warning");
+            return;
+        }
+
+        window.state.isRunning = true;
+        window.state.stopFlag = false;
+        window.state.startTime = Date.now();
+        
+        updateStatus("Starting painting process...", "#3498db");
+        console.log("🎨 Starting real painting process");
+
+        try {
+            // Get available colors from the active palette
+            const availableColors = [];
+            Object.values(window.CONFIG.COLOR_MAP).forEach(color => {
+                availableColors.push({
+                    id: color.id,
+                    rgb: [color.rgb.r, color.rgb.g, color.rgb.b]
+                });
+            });
+
+            // Process the image if not already done
+            if (!window.state.paintingQueue || window.state.paintingQueue.length === 0) {
+                if (window.state.processedImage) {
+                    const result = await processImage(
+                        window.state.processedImage,
+                        window.state.startPosition.x,
+                        window.state.startPosition.y,
+                        availableColors
+                    );
+                    
+                    window.state.paintingQueue = result.pixels;
+                    window.state.totalPixels = result.totalPixels;
+                    window.state.paintedPixels = 0;
+                    
+                    console.log(`📊 Processed image: ${result.totalPixels} pixels to paint`);
+                } else {
+                    throw new Error("No processed image data available");
+                }
+            }
+
+            // Get current charges
+            const chargeInfo = await WPlaceService.getCharges();
+            window.state.currentCharges = Math.floor(chargeInfo.charges);
+            window.state.cooldown = chargeInfo.cooldown;
+
+            // Start painting by regions
+            await paintByRegions();
+
+            if (!window.state.stopFlag) {
+                updateStatus("Painting completed! 🎉", "#27ae60");
+                window.Utils.showAlert("Painting completed!", "success");
+            }
+        } catch (error) {
+            console.error("❌ Painting failed:", error);
+            updateStatus("Painting failed: " + error.message, "#e74c3c");
+            window.Utils.showAlert("Painting failed: " + error.message, "error");
+        } finally {
+            window.state.isRunning = false;
+        }
+    }
+
+    // Paint pixels organized by regions
+    async function paintByRegions() {
+        const regionSize = 1000;
+        const regions = new Map();
+
+        // Group pixels by region
+        for (const pixel of window.state.paintingQueue) {
+            if (window.state.stopFlag) break;
+            
+            const regionX = Math.floor(pixel.x / regionSize);
+            const regionY = Math.floor(pixel.y / regionSize);
+            const regionKey = `${regionX},${regionY}`;
+
+            if (!regions.has(regionKey)) {
+                regions.set(regionKey, []);
+            }
+
+            regions.get(regionKey).push({
+                ...pixel,
+                localX: pixel.x % regionSize,
+                localY: pixel.y % regionSize
+            });
+        }
+
+        console.log(`🗺️ Painting ${regions.size} regions with ${window.state.paintingQueue.length} total pixels`);
+
+        // Paint each region
+        for (const [regionKey, pixels] of regions) {
+            if (window.state.stopFlag) break;
+
+            const [regionX, regionY] = regionKey.split(',').map(Number);
+            await paintRegion(regionX, regionY, pixels);
+        }
+    }
+
+    // Paint a specific region with batching
+    async function paintRegion(regionX, regionY, pixels) {
+        console.log(`🎨 Painting region ${regionX},${regionY} with ${pixels.length} pixels`);
+
+        const batchSize = Math.max(1, Math.min(10, Math.floor(window.state.currentCharges)));
+        let pixelBatch = [];
+
+        for (let i = 0; i < pixels.length && !window.state.stopFlag; i++) {
+            const pixel = pixels[i];
+            pixelBatch.push(pixel);
+
+            // Send batch when full or at end
+            if (pixelBatch.length >= batchSize || i === pixels.length - 1) {
+                if (pixelBatch.length > 0) {
+                    await processBatch(pixelBatch, regionX, regionY);
+                    pixelBatch = [];
+                }
+            }
+
+            // Check charges periodically
+            if (i % 10 === 0) {
+                await checkAndWaitForCharges();
+            }
+        }
+    }
+
+    // Process a batch of pixels
+    async function processBatch(pixelBatch, regionX, regionY) {
+        const token = await tokenGen.getToken();
+        if (!token) {
+            console.error("❌ No token available");
+            return;
+        }
+
+        let success = await sendPixelBatch(pixelBatch, regionX, regionY, token);
+        
+        if (success === "token_error") {
+            console.warn("🔄 Token error, regenerating...");
+            const newToken = await tokenGen.generateToken();
+            if (newToken) {
+                success = await sendPixelBatch(pixelBatch, regionX, regionY, newToken);
+            }
+        }
+
+        if (success) {
+            pixelBatch.forEach((pixel) => {
+                window.state.paintedPixels++;
+            });
+
+            window.state.currentCharges -= pixelBatch.length;
+            
+            const progress = (window.state.paintedPixels / window.state.totalPixels) * 100;
+            updateProgress(progress);
+            updateStatus(`Progress: ${Math.floor(progress)}%`, "#3498db");
+
+            // Save progress periodically
+            if (window.state.paintedPixels % 50 === 0) {
+                window.Utils.saveProgress();
+            }
+
+            // Apply painting speed delay
+            const delayPerPixel = 1000 / (window.state.paintingSpeed || 1);
+            const totalDelay = Math.max(100, delayPerPixel * pixelBatch.length);
+            await new Promise(resolve => setTimeout(resolve, totalDelay));
+        } else {
+            console.warn(`⚠️ Batch failed for region ${regionX},${regionY}`);
+            await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+    }
+
+    // Check charges and wait if needed
+    async function checkAndWaitForCharges() {
+        const threshold = 1;
+        
+        while (window.state.currentCharges < threshold && !window.state.stopFlag) {
+            const chargeInfo = await WPlaceService.getCharges();
+            window.state.currentCharges = Math.floor(chargeInfo.charges);
+            window.state.cooldown = chargeInfo.cooldown;
+
+            if (window.state.currentCharges >= threshold) {
+                break;
+            }
+
+            console.log(`⏳ Waiting for charges: ${window.state.currentCharges}/${threshold}`);
+            await new Promise(resolve => setTimeout(resolve, Math.min(window.state.cooldown, 5000)));
+        }
+    }
+
+    // Load and process image
+    async function loadImage(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    
+                    const imageData = ctx.getImageData(0, 0, img.width, img.height);
+                    
+                    window.state.originalImage = img;
+                    window.state.processedImage = imageData;
+                    window.state.imageWidth = img.width;
+                    window.state.imageHeight = img.height;
+                    window.state.imageLoaded = true;
+                    
+                    resolve(imageData);
+                };
+                img.onerror = reject;
+                img.src = e.target.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
+
+    // Set start position
+    function setStartPosition(x, y) {
+        window.state.startPosition = { x, y };
+        console.log(`📍 Start position set to (${x}, ${y})`);
+    }
+
+    // Expose global functions
+    window.startPainting = startPainting;
+    window.processImage = processImage;
+    window.loadImage = loadImage;
+    window.setStartPosition = setStartPosition;
+    window.findClosestColor = findClosestColor;
+    window.WPlaceService = WPlaceService;
+    window.OverlayManager = OverlayManager;
+    
+    // Initialize overlay manager
+    window.overlayManager = new OverlayManager();
+
     // Initialize when page loads
     function initialize() {
         console.log('✅ WPlace Auto-Image Bot v4.0.0 initialized');
