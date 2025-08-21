@@ -305,17 +305,23 @@ const HTML_TEMPLATES = {
   `,
 
   // Color item template (for color picker)
-  colorItem: (colorInfo, isUnavailable = false) => `
-    <div class="wplace-color-item">
-      <button class="wplace-color-swatch ${isUnavailable ? 'unavailable' : ''}" 
-              data-color-id="${colorInfo.id}" 
-              data-color-name="${colorInfo.name}"
-              style="background-color: rgb(${colorInfo.rgb.r}, ${colorInfo.rgb.g}, ${colorInfo.rgb.b})"
-              ${isUnavailable ? 'disabled' : ''}>
-      </button>
-      <span class="wplace-color-name">${colorInfo.name}</span>
-    </div>
-  `,
+  colorItem: (colorInfo, isUnavailable = false) => {
+    const rgb = `rgb(${colorInfo.rgb.r}, ${colorInfo.rgb.g}, ${colorInfo.rgb.b})`;
+    const unavailableClass = isUnavailable ? 'unavailable' : '';
+    const disabledAttr = isUnavailable ? 'disabled' : '';
+    
+    return `
+      <div class="wplace-color-item">
+        <button class="wplace-color-swatch ${unavailableClass}" 
+                data-color-id="${colorInfo.id}" 
+                data-color-name="${colorInfo.name}"
+                style="background-color: ${rgb}"
+                ${disabledAttr}>
+        </button>
+        <span class="wplace-color-name">${colorInfo.name}</span>
+      </div>
+    `;
+  },
 
   // Alert template (for notifications)
   alert: (message, type = 'info') => {
@@ -326,9 +332,11 @@ const HTML_TEMPLATES = {
       error: 'fas fa-times-circle'
     };
     
+    const iconClass = icons[type] || icons.info;
+    
     return `
       <div class="wplace-alert wplace-alert-${type}">
-        <i class="${icons[type]}"></i>
+        <i class="${iconClass}"></i>
         <span>${message}</span>
       </div>
     `;
