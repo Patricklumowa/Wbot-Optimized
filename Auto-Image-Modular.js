@@ -19,17 +19,6 @@
  * - Comprehensive UI with themes and internationalization
  * - Advanced progress tracking and auto-save
  * - Error handling and recovery
- * 
- * Architecture:
- * - src/js/config.js - Configuration and constants
- * - src/js/i18n.js - Internationalization
- * - src/js/utils.js - Utility functions
- * - src/js/tokenGenerator.js - Optimized token generation
- * - src/js/uiManager.js - UI management and interactions
- * - src/js/main.js - Main application controller
- * - src/css/styles.css - Comprehensive styling
- * - src/html/templates.js - HTML templates
- * - src/loader.js - Module loader and initialization
  */
 
 (function() {
@@ -38,274 +27,273 @@
     console.log('🚀 WPlace Auto-Image Bot v4.0.0 - Modular Edition');
     console.log('📦 Loading modular components...');
     
-    // Base URL for loading modules (adjust if hosting remotely)
-    const BASE_URL = '';
-    
-    // Module loader script
-    const LOADER_SCRIPT = `
-        /**
-         * Inline Module Loader for WPlace Auto-Image Bot
-         * This is a simplified version for userscript compatibility
-         */
+    // Configuration Module
+    window.CONFIG = {
+        VERSION: "4.0.0",
+        currentTheme: "Classic Autobot",
         
-        // Module definitions with inline content
-        const modules = {
-            config: \`
-                // Configuration Module
-                window.CONFIG = {
-                    VERSION: "4.0.0",
-                    currentTheme: "Classic Autobot",
-                    
-                    COLOR_MAP: {
-                        0: { name: "Pink", rgb: { r: 228, g: 171, b: 255 } },
-                        1: { name: "Red", rgb: { r: 229, g: 0, b: 0 } },
-                        2: { name: "Orange", rgb: { r: 229, g: 149, b: 0 } },
-                        3: { name: "Brown", rgb: { r: 160, g: 106, b: 66 } },
-                        4: { name: "Yellow", rgb: { r: 229, g: 217, b: 0 } },
-                        5: { name: "Light Green", rgb: { r: 148, g: 224, b: 68 } },
-                        6: { name: "Green", rgb: { r: 2, g: 190, b: 1 } },
-                        7: { name: "Dark Green", rgb: { r: 0, g: 123, b: 0 } },
-                        8: { name: "Dark Teal", rgb: { r: 0, g: 160, b: 160 } },
-                        9: { name: "Light Blue", rgb: { r: 0, g: 211, b: 221 } },
-                        10: { name: "Blue", rgb: { r: 0, g: 131, b: 199 } },
-                        11: { name: "Dark Blue", rgb: { r: 0, g: 0, b: 234 } },
-                        12: { name: "Magenta", rgb: { r: 207, g: 110, b: 228 } },
-                        13: { name: "Purple", rgb: { r: 130, g: 0, b: 128 } },
-                        14: { name: "Black", rgb: { r: 0, g: 0, b: 0 } },
-                        15: { name: "Dark Gray", rgb: { r: 109, g: 109, b: 109 } },
-                        16: { name: "Gray", rgb: { r: 160, g: 160, b: 160 } },
-                        17: { name: "Light Gray", rgb: { r: 201, g: 201, b: 201 } },
-                        18: { name: "White", rgb: { r: 255, g: 255, b: 255 } }
-                    },
-                    
-                    THEMES: {
-                        "Classic Autobot": {
-                            primary: "#2c3e50",
-                            secondary: "#34495e", 
-                            accent: "#3498db",
-                            text: "#ffffff",
-                            highlight: "#f39c12",
-                            success: "#27ae60",
-                            error: "#e74c3c",
-                            warning: "#f39c12",
-                            borderRadius: "8px",
-                            fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-                            boxShadow: "0 4px 8px rgba(0,0,0,0.3)"
-                        },
-                        "Neon Retro": {
-                            primary: "rgba(0, 20, 40, 0.95)",
-                            secondary: "rgba(0, 40, 80, 0.9)",
-                            accent: "#00ff41",
-                            text: "#00ff41", 
-                            highlight: "#ff0080",
-                            success: "#00ff41",
-                            error: "#ff0040",
-                            warning: "#ffff00",
-                            borderRadius: "0px",
-                            fontFamily: "'Press Start 2P', monospace",
-                            boxShadow: "0 0 20px rgba(0, 255, 65, 0.3), inset 0 0 20px rgba(0, 255, 65, 0.1)",
-                            backdropFilter: "blur(10px)",
-                            neon: "#00ff41"
-                        }
-                    },
-                    
-                    SPEEDS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-                    DEFAULT_SPEED: 3,
-                    
-                    TURNSTILE_SITE_KEY: "0x4AAAAAAADnPIDROrmt1Wwj",
-                    TOKEN_CACHE_DURATION: 240000, // 4 minutes
-                    MAX_RETRIES: 3,
-                    RETRY_DELAY: 1000,
-                    
-                    CSS_CLASSES: {
-                        container: "wplace-container",
-                        header: "wplace-header", 
-                        section: "wplace-section",
-                        button: "wplace-btn",
-                        input: "wplace-input",
-                        progress: "wplace-progress"
-                    }
-                };
-            \`,
-            
-            utils: \`
-                // Utility functions
-                window.Utils = class Utils {
-                    static t(key) {
-                        const lang = window.state?.language || 'en';
-                        return window.TEXT?.[lang]?.[key] || key;
-                    }
-                    
-                    static showAlert(message, type = 'info') {
-                        console.log(\`[\${type.toUpperCase()}] \${message}\`);
-                        // Could implement toast notifications here
-                    }
-                    
-                    static formatTime(ms) {
-                        const seconds = Math.floor(ms / 1000);
-                        const minutes = Math.floor(seconds / 60);
-                        const hours = Math.floor(minutes / 60);
-                        
-                        if (hours > 0) {
-                            return \`\${hours}h \${minutes % 60}m\`;
-                        } else if (minutes > 0) {
-                            return \`\${minutes}m \${seconds % 60}s\`;
-                        } else {
-                            return \`\${seconds}s\`;
-                        }
-                    }
-                    
-                    static async createImageUploader() {
-                        return new Promise((resolve) => {
-                            const input = document.createElement('input');
-                            input.type = 'file';
-                            input.accept = 'image/*';
-                            
-                            input.onchange = (e) => {
-                                const file = e.target.files[0];
-                                if (!file) {
-                                    resolve(null);
-                                    return;
-                                }
-                                
-                                const reader = new FileReader();
-                                reader.onload = (e) => resolve(e.target.result);
-                                reader.onerror = () => resolve(null);
-                                reader.readAsDataURL(file);
-                            };
-                            
-                            input.click();
-                        });
-                    }
-                };
-            \`,
-            
-            tokenGenerator: \`
-                // Optimized Token Generator
-                window.TokenGenerator = class TokenGenerator {
-                    constructor() {
-                        this.cache = new Map();
-                        this.isGenerating = false;
-                        this.currentWidget = null;
-                    }
-                    
-                    async getToken() {
-                        const cached = this.getCachedToken();
-                        if (cached) {
-                            console.log('✅ Using cached token');
-                            return cached;
-                        }
-                        
-                        return await this.generateNewToken();
-                    }
-                    
-                    getCachedToken() {
-                        const now = Date.now();
-                        for (const [token, timestamp] of this.cache.entries()) {
-                            if (now - timestamp < window.CONFIG.TOKEN_CACHE_DURATION) {
-                                return token;
-                            } else {
-                                this.cache.delete(token);
-                            }
-                        }
-                        return null;
-                    }
-                    
-                    async generateNewToken() {
-                        if (this.isGenerating) {
-                            console.log('⏳ Token generation in progress, waiting...');
-                            await this.waitForGeneration();
-                            return this.getCachedToken();
-                        }
-                        
-                        this.isGenerating = true;
-                        
-                        try {
-                            const token = await this.generateWithRetry();
-                            if (token) {
-                                this.cache.set(token, Date.now());
-                                console.log('✅ New token generated and cached');
-                            }
-                            return token;
-                        } finally {
-                            this.isGenerating = false;
-                        }
-                    }
-                    
-                    async generateWithRetry() {
-                        for (let attempt = 1; attempt <= window.CONFIG.MAX_RETRIES; attempt++) {
-                            try {
-                                const token = await this.generateSingleToken();
-                                if (token) return token;
-                            } catch (error) {
-                                console.warn(\`Token generation attempt \${attempt} failed:\`, error);
-                                if (attempt < window.CONFIG.MAX_RETRIES) {
-                                    await this.delay(window.CONFIG.RETRY_DELAY * attempt);
-                                }
-                            }
-                        }
-                        throw new Error('All token generation attempts failed');
-                    }
-                    
-                    async generateSingleToken() {
-                        return new Promise((resolve, reject) => {
-                            try {
-                                if (!this.currentWidget) {
-                                    this.currentWidget = turnstile.render(document.body, {
-                                        sitekey: window.CONFIG.TURNSTILE_SITE_KEY,
-                                        callback: resolve,
-                                        'error-callback': reject,
-                                        size: 'invisible'
-                                    });
-                                } else {
-                                    turnstile.reset(this.currentWidget);
-                                }
-                                
-                                setTimeout(() => reject(new Error('Token generation timeout')), 30000);
-                            } catch (error) {
-                                reject(error);
-                            }
-                        });
-                    }
-                    
-                    async waitForGeneration() {
-                        while (this.isGenerating) {
-                            await this.delay(100);
-                        }
-                    }
-                    
-                    delay(ms) {
-                        return new Promise(resolve => setTimeout(resolve, ms));
-                    }
-                    
-                    cleanup() {
-                        if (this.currentWidget) {
-                            try {
-                                turnstile.remove(this.currentWidget);
-                            } catch (e) {
-                                console.warn('Failed to remove turnstile widget:', e);
-                            }
-                            this.currentWidget = null;
-                        }
-                        this.cache.clear();
-                    }
-                };
-            \`
-        };
+        COLOR_MAP: {
+            0: { id: 1, name: 'Black', rgb: { r: 0, g: 0, b: 0 } },
+            1: { id: 2, name: 'Dark Gray', rgb: { r: 60, g: 60, b: 60 } },
+            2: { id: 3, name: 'Gray', rgb: { r: 120, g: 120, b: 120 } },
+            3: { id: 4, name: 'Light Gray', rgb: { r: 210, g: 210, b: 210 } },
+            4: { id: 5, name: 'White', rgb: { r: 255, g: 255, b: 255 } },
+            5: { id: 6, name: 'Deep Red', rgb: { r: 96, g: 0, b: 24 } },
+            6: { id: 7, name: 'Red', rgb: { r: 237, g: 28, b: 36 } },
+            7: { id: 8, name: 'Orange', rgb: { r: 255, g: 127, b: 39 } },
+            8: { id: 9, name: 'Gold', rgb: { r: 246, g: 170, b: 9 } },
+            9: { id: 10, name: 'Yellow', rgb: { r: 249, g: 221, b: 59 } },
+            10: { id: 11, name: 'Light Yellow', rgb: { r: 255, g: 250, b: 188 } },
+            11: { id: 12, name: 'Dark Green', rgb: { r: 14, g: 185, b: 104 } },
+            12: { id: 13, name: 'Green', rgb: { r: 19, g: 230, b: 123 } },
+            13: { id: 14, name: 'Light Green', rgb: { r: 135, g: 255, b: 94 } },
+            14: { id: 15, name: 'Dark Teal', rgb: { r: 12, g: 129, b: 110 } },
+            15: { id: 16, name: 'Teal', rgb: { r: 16, g: 174, b: 166 } },
+            16: { id: 17, name: 'Light Teal', rgb: { r: 19, g: 225, b: 190 } },
+            17: { id: 20, name: 'Cyan', rgb: { r: 96, g: 247, b: 242 } },
+            18: { id: 44, name: 'Light Cyan', rgb: { r: 187, g: 250, b: 242 } },
+            19: { id: 18, name: 'Dark Blue', rgb: { r: 40, g: 80, b: 158 } },
+            20: { id: 19, name: 'Blue', rgb: { r: 64, g: 147, b: 228 } },
+            21: { id: 21, name: 'Indigo', rgb: { r: 107, g: 80, b: 246 } },
+            22: { id: 22, name: 'Light Indigo', rgb: { r: 153, g: 177, b: 251 } },
+            23: { id: 23, name: 'Dark Purple', rgb: { r: 120, g: 12, b: 153 } },
+            24: { id: 24, name: 'Purple', rgb: { r: 170, g: 56, b: 185 } },
+            25: { id: 25, name: 'Light Purple', rgb: { r: 224, g: 159, b: 249 } },
+            26: { id: 26, name: 'Dark Pink', rgb: { r: 203, g: 0, b: 122 } },
+            27: { id: 27, name: 'Pink', rgb: { r: 236, g: 31, b: 128 } },
+            28: { id: 28, name: 'Light Pink', rgb: { r: 243, g: 141, b: 169 } },
+            29: { id: 29, name: 'Dark Brown', rgb: { r: 104, g: 70, b: 52 } },
+            30: { id: 30, name: 'Brown', rgb: { r: 149, g: 104, b: 42 } },
+            31: { id: 31, name: 'Beige', rgb: { r: 248, g: 178, b: 119 } },
+            32: { id: 52, name: 'Light Beige', rgb: { r: 255, g: 197, b: 165 } },
+            33: { id: 32, name: 'Medium Gray', rgb: { r: 170, g: 170, b: 170 } },
+            34: { id: 33, name: 'Dark Red', rgb: { r: 165, g: 14, b: 30 } },
+            35: { id: 34, name: 'Light Red', rgb: { r: 250, g: 128, b: 114 } },
+            36: { id: 35, name: 'Dark Orange', rgb: { r: 228, g: 92, b: 26 } },
+            37: { id: 37, name: 'Dark Goldenrod', rgb: { r: 156, g: 132, b: 49 } },
+            38: { id: 38, name: 'Goldenrod', rgb: { r: 197, g: 173, b: 49 } },
+            39: { id: 39, name: 'Light Goldenrod', rgb: { r: 232, g: 212, b: 95 } },
+            40: { id: 40, name: 'Dark Olive', rgb: { r: 74, g: 107, b: 58 } },
+            41: { id: 41, name: 'Olive', rgb: { r: 90, g: 148, b: 74 } },
+            42: { id: 42, name: 'Light Olive', rgb: { r: 132, g: 197, b: 115 } },
+            43: { id: 43, name: 'Dark Cyan', rgb: { r: 15, g: 121, b: 159 } },
+            44: { id: 45, name: 'Light Blue', rgb: { r: 125, g: 199, b: 255 } },
+            45: { id: 46, name: 'Dark Indigo', rgb: { r: 77, g: 49, b: 184 } },
+            46: { id: 47, name: 'Dark Slate Blue', rgb: { r: 74, g: 66, b: 132 } },
+            47: { id: 48, name: 'Slate Blue', rgb: { r: 122, g: 113, b: 196 } },
+            48: { id: 49, name: 'Light Slate Blue', rgb: { r: 181, g: 174, b: 241 } },
+            49: { id: 53, name: 'Dark Peach', rgb: { r: 155, g: 82, b: 73 } },
+            50: { id: 54, name: 'Peach', rgb: { r: 209, g: 128, b: 120 } },
+            51: { id: 55, name: 'Light Peach', rgb: { r: 250, g: 182, b: 164 } },
+            52: { id: 50, name: 'Light Brown', rgb: { r: 219, g: 164, b: 99 } },
+            53: { id: 56, name: 'Dark Tan', rgb: { r: 123, g: 99, b: 82 } },
+            54: { id: 57, name: 'Tan', rgb: { r: 156, g: 132, b: 107 } },
+            55: { id: 36, name: 'Light Tan', rgb: { r: 214, g: 181, b: 148 } },
+            56: { id: 51, name: 'Dark Beige', rgb: { r: 209, g: 128, b: 81 } },
+            57: { id: 61, name: 'Dark Stone', rgb: { r: 109, g: 100, b: 63 } },
+            58: { id: 62, name: 'Stone', rgb: { r: 148, g: 140, b: 107 } },
+            59: { id: 63, name: 'Light Stone', rgb: { r: 205, g: 197, b: 158 } },
+            60: { id: 58, name: 'Dark Slate', rgb: { r: 51, g: 57, b: 65 } },
+            61: { id: 59, name: 'Slate', rgb: { r: 109, g: 117, b: 141 } },
+            62: { id: 60, name: 'Light Slate', rgb: { r: 179, g: 185, b: 209 } },
+            63: { id: 0, name: 'Transparent', rgb: null }
+        },
         
-        // Load modules
-        Object.entries(modules).forEach(([name, code]) => {
-            try {
-                eval(code);
-                console.log(\`✅ Module loaded: \${name}\`);
-            } catch (error) {
-                console.error(\`❌ Failed to load module \${name}:\`, error);
+        THEMES: {
+            "Classic Autobot": {
+                primary: "#2c3e50",
+                secondary: "#34495e", 
+                accent: "#3498db",
+                text: "#ffffff",
+                highlight: "#f39c12",
+                success: "#27ae60",
+                error: "#e74c3c",
+                warning: "#f39c12",
+                borderRadius: "8px",
+                fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+                boxShadow: "0 4px 8px rgba(0,0,0,0.3)"
+            },
+            "Neon Retro": {
+                primary: "rgba(0, 20, 40, 0.95)",
+                secondary: "rgba(0, 40, 80, 0.9)",
+                accent: "#00ff41",
+                text: "#00ff41", 
+                highlight: "#ff0080",
+                success: "#00ff41",
+                error: "#ff0040",
+                warning: "#ffff00",
+                borderRadius: "0px",
+                fontFamily: "'Press Start 2P', monospace",
+                boxShadow: "0 0 20px rgba(0, 255, 65, 0.3), inset 0 0 20px rgba(0, 255, 65, 0.1)",
+                backdropFilter: "blur(10px)",
+                neon: "#00ff41"
             }
-        });
-    `;
+        },
+        
+        TURNSTILE_SITE_KEY: "0x4AAAAAAADnPIDROrmt1Wwj",
+        TOKEN_CACHE_DURATION: 240000, // 4 minutes
+        MAX_RETRIES: 3,
+        RETRY_DELAY: 1000
+    };
     
-    // Execute the loader
-    eval(LOADER_SCRIPT);
+    // Utility functions
+    window.Utils = class Utils {
+        static t(key) {
+            const lang = window.state?.language || 'en';
+            return window.TEXT?.[lang]?.[key] || key;
+        }
+        
+        static showAlert(message, type = 'info') {
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+        
+        static formatTime(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const hours = Math.floor(minutes / 60);
+            
+            if (hours > 0) {
+                return `${hours}h ${minutes % 60}m`;
+            } else if (minutes > 0) {
+                return `${minutes}m ${seconds % 60}s`;
+            } else {
+                return `${seconds}s`;
+            }
+        }
+        
+        static async createImageUploader() {
+            return new Promise((resolve) => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/*';
+                
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) {
+                        resolve(null);
+                        return;
+                    }
+                    
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.onerror = () => resolve(null);
+                    reader.readAsDataURL(file);
+                };
+                
+                input.click();
+            });
+        }
+    };
+    
+    // Optimized Token Generator
+    window.TokenGenerator = class TokenGenerator {
+        constructor() {
+            this.cache = new Map();
+            this.isGenerating = false;
+            this.currentWidget = null;
+        }
+        
+        async getToken() {
+            const cached = this.getCachedToken();
+            if (cached) {
+                console.log('✅ Using cached token');
+                return cached;
+            }
+            
+            return await this.generateNewToken();
+        }
+        
+        getCachedToken() {
+            const now = Date.now();
+            for (const [token, timestamp] of this.cache.entries()) {
+                if (now - timestamp < window.CONFIG.TOKEN_CACHE_DURATION) {
+                    return token;
+                } else {
+                    this.cache.delete(token);
+                }
+            }
+            return null;
+        }
+        
+        async generateNewToken() {
+            if (this.isGenerating) {
+                console.log('⏳ Token generation in progress, waiting...');
+                await this.waitForGeneration();
+                return this.getCachedToken();
+            }
+            
+            this.isGenerating = true;
+            
+            try {
+                const token = await this.generateWithRetry();
+                if (token) {
+                    this.cache.set(token, Date.now());
+                    console.log('✅ New token generated and cached');
+                }
+                return token;
+            } finally {
+                this.isGenerating = false;
+            }
+        }
+        
+        async generateWithRetry() {
+            for (let attempt = 1; attempt <= window.CONFIG.MAX_RETRIES; attempt++) {
+                try {
+                    const token = await this.generateSingleToken();
+                    if (token) return token;
+                } catch (error) {
+                    console.warn(`Token generation attempt ${attempt} failed:`, error);
+                    if (attempt < window.CONFIG.MAX_RETRIES) {
+                        await this.delay(window.CONFIG.RETRY_DELAY * attempt);
+                    }
+                }
+            }
+            throw new Error('All token generation attempts failed');
+        }
+        
+        async generateSingleToken() {
+            return new Promise((resolve, reject) => {
+                try {
+                    if (!this.currentWidget) {
+                        this.currentWidget = turnstile.render(document.body, {
+                            sitekey: window.CONFIG.TURNSTILE_SITE_KEY,
+                            callback: resolve,
+                            'error-callback': reject,
+                            size: 'invisible'
+                        });
+                    } else {
+                        turnstile.reset(this.currentWidget);
+                    }
+                    
+                    setTimeout(() => reject(new Error('Token generation timeout')), 30000);
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        }
+        
+        async waitForGeneration() {
+            while (this.isGenerating) {
+                await this.delay(100);
+            }
+        }
+        
+        delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        cleanup() {
+            if (this.currentWidget) {
+                try {
+                    turnstile.remove(this.currentWidget);
+                } catch (e) {
+                    console.warn('Failed to remove turnstile widget:', e);
+                }
+                this.currentWidget = null;
+            }
+            this.cache.clear();
+        }
+    };
     
     // Initialize global state
     window.state = {
@@ -334,7 +322,7 @@
     function createSimpleUI() {
         const container = document.createElement('div');
         container.id = 'wplace-image-bot-container';
-        container.style.cssText = \`
+        container.style.cssText = `
             position: fixed;
             top: 20px;
             right: 20px;
@@ -347,9 +335,9 @@
             font-size: 13px;
             z-index: 10000;
             box-shadow: 0 4px 8px rgba(0,0,0,0.3);
-        \`;
+        `;
         
-        container.innerHTML = \`
+        container.innerHTML = `
             <div style="
                 background: linear-gradient(135deg, #34495e 0%, #2a2a2a 100%);
                 padding: 10px 15px;
@@ -437,7 +425,7 @@
                     "></div>
                 </div>
             </div>
-        \`;
+        `;
         
         document.body.appendChild(container);
         
@@ -473,8 +461,8 @@
             const newLeft = startLeft + (e.clientX - startX);
             const newTop = startTop + (e.clientY - startY);
             
-            element.style.left = \`\${Math.max(0, Math.min(newLeft, window.innerWidth - element.offsetWidth))}px\`;
-            element.style.top = \`\${Math.max(0, Math.min(newTop, window.innerHeight - element.offsetHeight))}px\`;
+            element.style.left = `${Math.max(0, Math.min(newLeft, window.innerWidth - element.offsetWidth))}px`;
+            element.style.top = `${Math.max(0, Math.min(newTop, window.innerHeight - element.offsetHeight))}px`;
         });
         
         document.addEventListener('mouseup', () => {
@@ -545,7 +533,7 @@
     function updateProgress(percentage) {
         const progressBar = document.getElementById('progressBar');
         if (progressBar) {
-            progressBar.style.width = \`\${percentage}%\`;
+            progressBar.style.width = `${percentage}%`;
         }
     }
     
@@ -563,7 +551,7 @@
                     window.state.paintedPixels = Math.floor((progress / 100) * window.state.totalPixels);
                     
                     updateProgress(progress);
-                    updateStatus(\`Progress: \${Math.floor(progress)}%\`, "#3498db");
+                    updateStatus(`Progress: ${Math.floor(progress)}%`, "#3498db");
                     
                     // Random delay between 1-3 seconds
                     await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000));
